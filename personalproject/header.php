@@ -2,10 +2,11 @@
 <!-- The page that includes this file must call session_start() at the very top. -->
 <header class="navbar">
   <a href="index.php" class="logo">&#9650; Explore<span>Kosovo</span></a>
-  <nav>
+  <button class="menu-toggle" id="menuToggle" aria-label="Menu">&#9776;</button>
+  <nav id="mainNav">
     <a href="index.php">Home</a>
     <a href="destinations.php">Destinations</a>
-    <a href="booking.php">Booking</a>
+    <a href="booking.php">Book Stays</a>
 
     <?php if (isset($_SESSION['user_id'])) { ?>
       <!-- Shown when the user IS logged in -->
@@ -22,3 +23,4 @@
     <?php } ?>
   </nav>
 </header>
+<script src="script.js" defer></script>

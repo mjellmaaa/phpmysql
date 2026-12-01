@@ -2,50 +2,45 @@
 session_start();
 include "config.php";
 
-// Read filter values from the URL
-$q              = isset($_GET['q']) ? trim($_GET['q']) : "";
-$destination_id = isset($_GET['destination_id']) ? $_GET['destination_id'] : "";
-$type           = isset($_GET['type']) ? $_GET['type'] : "";
+// Optional filter: booking.php?destination_id=3 shows only stays near that destination
+$destination_id = isset($_GET['destination_id']) ? (int) $_GET['destination_id'] : 0;
 
-$conditions = ["1=1"];
-$params = [];
+$stays = [];
+$destination = null;
 
-if ($q != "") {
-    $conditions[] = "(stays.name LIKE ? OR stays.location LIKE ?)";
-    $params[] = "%" . $q . "%";
-    $params[] = "%" . $q . "%";
+try {
+    if ($destination_id > 0) {
+        // Find the destination name for the page heading
+        $q = $pdo->prepare("SELECT name FROM destinations WHERE id = ?");
+        $q->execute([$destination_id]);
+        $destination = $q->fetch(PDO::FETCH_ASSOC);
+
+        $sql = "SELECT stays.*, destinations.name AS destination_name
+                FROM stays
+                JOIN destinations ON stays.destination_id = destinations.id
+                WHERE stays.destination_id = ?
+                ORDER BY stays.price ASC";
+        $query = $pdo->prepare($sql);
+        $query->execute([$destination_id]);
+    } else {
+        $sql = "SELECT stays.*, destinations.name AS destination_name
+                FROM stays
+                JOIN destinations ON stays.destination_id = destinations.id
+                ORDER BY destinations.name ASC, stays.price ASC";
+        $query = $pdo->query($sql);
+    }
+    $stays = $query->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    // If the stays table does not exist yet, the page shows the "no stays" message
+    $stays = [];
 }
-if ($destination_id != "") {
-    $conditions[] = "stays.destination_id = ?";
-    $params[] = $destination_id;
-}
-if ($type != "") {
-    $conditions[] = "stays.type = ?";
-    $params[] = $type;
-}
-
-$sql = "SELECT stays.*, destinations.name AS destination_name, destinations.city, destinations.image
-        FROM stays
-        JOIN destinations ON stays.destination_id = destinations.id
-        WHERE " . implode(" AND ", $conditions) . "
-        ORDER BY stays.destination_id ASC, stays.price ASC";
-
-$query = $pdo->prepare($sql);
-$query->execute($params);
-$stays = $query->fetchAll(PDO::FETCH_ASSOC);
-
-// Dropdown options
-$destinationsList = $pdo->query("SELECT id, name, city FROM destinations WHERE status = 'approved' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
-$typesList = $pdo->query("SELECT DISTINCT type FROM stays ORDER BY type")->fetchAll(PDO::FETCH_COLUMN);
-
-$filtered = ($q != "" || $destination_id != "" || $type != "");
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Booking | ExploreKosovo</title>
+  <title>Book a Stay | ExploreKosovo</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -54,64 +49,39 @@ $filtered = ($q != "" || $destination_id != "" || $type != "");
   <?php include "header.php"; ?>
 
   <section class="page-head">
-    <h1>Book Your Stay in Kosovo</h1>
-    <p>Real villas, mountain chalets, guesthouses, and hotels near every destination.</p>
+    <?php if ($destination) { ?>
+      <h1>Stays near <?php echo htmlspecialchars($destination['name']); ?></h1>
+    <?php } else { ?>
+      <h1>Places to Stay</h1>
+    <?php } ?>
+    <p>Hotels, villas and guesthouses where you can book online.</p>
   </section>
 
-  <!-- SEARCH AND FILTERS -->
-  <form class="filters" action="booking.php" method="get">
-    <input type="text" name="q" placeholder="Search villa or hotel..." value="<?php echo htmlspecialchars($q); ?>">
-
-    <select name="destination_id">
-      <option value="">All destinations</option>
-      <?php foreach ($destinationsList as $dest) { ?>
-        <option value="<?php echo $dest['id']; ?>" <?php if ($destination_id == $dest['id']) { echo "selected"; } ?>>
-          <?php echo htmlspecialchars($dest['name']); ?> (<?php echo htmlspecialchars($dest['city']); ?>)
-        </option>
-      <?php } ?>
-    </select>
-
-    <select name="type">
-      <option value="">All stay types</option>
-      <?php foreach ($typesList as $t) { ?>
-        <option value="<?php echo htmlspecialchars($t); ?>" <?php if ($type == $t) { echo "selected"; } ?>>
-          <?php echo htmlspecialchars($t); ?>
-        </option>
-      <?php } ?>
-    </select>
-
-    <button type="submit" class="btn btn-gold">Filter</button>
-  </form>
-
   <p class="results">
-    <?php echo count($stays); ?> stay(s) found
-    <?php if ($filtered) { ?> &middot; <a href="booking.php">Clear filters</a><?php } ?>
+    <?php echo count($stays); ?> place(s) found
+    <?php if ($destination_id > 0) { ?> &middot; <a href="booking.php">Show all stays</a><?php } ?>
   </p>
 
-  <!-- STAYS GRID -->
   <section class="section list">
     <div class="cards">
 
       <?php foreach ($stays as $s) { ?>
         <article class="card">
-          <img src="destinationimages/<?php echo htmlspecialchars($s['image']); ?>" alt="<?php echo htmlspecialchars($s['name']); ?>">
           <div class="card-body">
             <span class="tag"><?php echo htmlspecialchars($s['type']); ?></span>
             <h3><?php echo htmlspecialchars($s['name']); ?></h3>
             <p class="place">
-              Near <?php echo htmlspecialchars($s['destination_name']); ?> (<?php echo htmlspecialchars($s['city']); ?>)
-              &middot; &euro;<?php echo $s['price']; ?>/night
+              Near <?php echo htmlspecialchars($s['destination_name']); ?>
+              &middot; &euro;<?php echo htmlspecialchars($s['price']); ?>/night
             </p>
             <p><?php echo htmlspecialchars($s['location']); ?></p>
-            <a href="<?php echo htmlspecialchars($s['booking_url']); ?>" target="_blank" class="btn btn-outline">Book on Booking.com</a>
-            <a href="https://www.airbnb.com/s/<?php echo urlencode($s['city'] . ' Kosovo'); ?>/homes" target="_blank" class="btn btn-outline">Airbnb</a>
-            <a href="details.php?id=<?php echo $s['destination_id']; ?>" class="btn btn-outline">Destination</a>
+            <a href="<?php echo htmlspecialchars($s['booking_url']); ?>" target="_blank" rel="noopener" class="btn btn-outline">Book on Booking.com</a>
           </div>
         </article>
       <?php } ?>
 
       <?php if (count($stays) == 0) { ?>
-        <p>No stays found. Try different filters.</p>
+        <p>No places to stay have been added yet. <a href="destinations.php">Browse destinations</a></p>
       <?php } ?>
 
     </div>

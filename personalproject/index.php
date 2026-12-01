@@ -2,14 +2,19 @@
 session_start();
 include "config.php";
 
-// Get 6 real places to stay to show on the homepage
-$stays = $pdo->query(
-    "SELECT stays.*, destinations.name AS destination_name
-     FROM stays
-     JOIN destinations ON stays.destination_id = destinations.id
-     ORDER BY stays.id ASC
-     LIMIT 6"
-)->fetchAll(PDO::FETCH_ASSOC);
+// Get up to 6 places to stay.
+// If the "stays" table is missing or broken, show an empty list instead of crashing the homepage.
+try {
+    $stays = $pdo->query(
+        "SELECT stays.*, destinations.name AS destination_name
+         FROM stays
+         JOIN destinations ON stays.destination_id = destinations.id
+         ORDER BY stays.id ASC
+         LIMIT 6"
+    )->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    $stays = [];
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -134,10 +139,11 @@ $stays = $pdo->query(
     </div>
   </section>
 
-  <!-- BOOKING: REAL VILLAS & HOTELS -->
+  <!-- PLACES TO STAY: only shown when the stays table has rows -->
+  <?php if (count($stays) > 0) { ?>
   <section class="section alt" id="booking">
     <h2>Places &amp; Villas to Stay</h2>
-    <p class="section-sub">Real hotels, mountain villas, and guesthouses where you can book online.</p>
+    <p class="section-sub">Hotels, mountain villas and guesthouses where you can book online.</p>
     <div class="cards">
       <?php foreach ($stays as $s) { ?>
         <article class="card">
@@ -146,16 +152,17 @@ $stays = $pdo->query(
             <h3><?php echo htmlspecialchars($s['name']); ?></h3>
             <p class="place">
               Near <?php echo htmlspecialchars($s['destination_name']); ?>
-              &middot; &euro;<?php echo $s['price']; ?>/night
+              &middot; &euro;<?php echo htmlspecialchars($s['price']); ?>/night
             </p>
             <p><?php echo htmlspecialchars($s['location']); ?></p>
-            <a href="<?php echo htmlspecialchars($s['booking_url']); ?>" target="_blank" class="btn btn-outline">Book on Booking.com</a>
+            <a href="<?php echo htmlspecialchars($s['booking_url']); ?>" target="_blank" rel="noopener" class="btn btn-outline">Book on Booking.com</a>
           </div>
         </article>
       <?php } ?>
     </div>
     <p class="results"><a href="booking.php" class="btn btn-gold">View All Booking Places</a></p>
   </section>
+  <?php } ?>
 
   <!-- CATEGORIES: each card uses an image as its background -->
   <section class="section">
