@@ -148,14 +148,14 @@ try {
       <?php foreach ($stays as $s) { ?>
         <article class="card">
           <div class="card-body">
-            <span class="tag"><?php echo htmlspecialchars($s['type']); ?></span>
-            <h3><?php echo htmlspecialchars($s['name']); ?></h3>
+            <span class="tag"><?php echo htmlspecialchars($s["stay_type"]); ?></span>
+            <h3><?php echo htmlspecialchars($s["name"]); ?></h3>
             <p class="place">
-              Near <?php echo htmlspecialchars($s['destination_name']); ?>
-              &middot; &euro;<?php echo htmlspecialchars($s['price']); ?>/night
+              Near <?php echo htmlspecialchars($s["destination_name"]); ?>
+              &middot; &euro;<?php echo htmlspecialchars($s["price_per_night"]); ?>/night
             </p>
-            <p><?php echo htmlspecialchars($s['location']); ?></p>
-            <a href="<?php echo htmlspecialchars($s['booking_url']); ?>" target="_blank" rel="noopener" class="btn btn-outline">Book on Booking.com</a>
+            <p><?php echo htmlspecialchars($s["location_note"]); ?></p>
+            <a href="<?php echo htmlspecialchars($s["booking_url"]); ?>" target="_blank" rel="noopener" class="btn btn-outline">Book on Booking.com</a>
           </div>
         </article>
       <?php } ?>

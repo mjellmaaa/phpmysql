@@ -13,6 +13,7 @@
       <a href="favorites.php">Favorites</a>
       <?php if ($_SESSION['role'] == 'admin') { ?>
         <a href="admin.php">Admin</a>
+        <a href="adminstays.php">Manage Stays</a>
       <?php } ?>
       <a href="dashboard.php"><?php echo htmlspecialchars($_SESSION['fullname']); ?></a>
       <a href="logout.php" class="btn btn-gold">Logout</a>
